@@ -11,6 +11,7 @@ const projects = [
         format: "LONG FORM",
         category: "DOCUMENTARY",
         video: "https://www.youtube.com/embed/zQ9IqMjmQIs",
+        thumbnail: "assets/images/Thumb/Subhash%20cahndra%20boss.png",
         watch: "https://www.youtube.com/watch?v=zQ9IqMjmQIs"
     },
     {
@@ -27,6 +28,7 @@ const projects = [
         format: "LONG FORM",
         category: "DOCUMENTARY",
         video: "https://www.youtube.com/embed/5UEAGTxqO4E",
+        thumbnail: "assets/images/Thumb/babur.png",
         watch: "https://www.youtube.com/watch?v=5UEAGTxqO4E"
     },
     {
@@ -79,7 +81,28 @@ const projects = [
         category: "PODCAST CLIP",
         video: "https://www.youtube.com/embed/3GD_wHUYo-w",
         watch: "https://www.youtube.com/watch?v=3GD_wHUYo-w"
-    }
+    },
+    {
+        title: "Just lose weight for your knee pain",
+        description: "Doctor short video edited with engaging pacing, captions, visual elements and social-media focused presentation.",
+        format: "SHORT FORM",
+        category: "Doctors Reel",
+        thumbnail: "assets/images/Thumb/1st%20thu%20doc.png",
+        video: "https://www.youtube.com/embed/7YhkXvLU7xI",
+        watch: "https://www.youtube.com/watch?v=7YhkXvLU7xI",
+        coverStyle: "portrait-blur"
+    },
+    {
+        title: "One Hospital Bill",
+        description: "Doctor short video edited with engaging pacing, captions, visual elements and social-media focused presentation.",
+        format: "SHORT FORM",
+        category: "Doctors Reel",
+        thumbnail: "assets/images/Thumb/1st%20thu%20doc.png",
+        video: "https://www.youtube.com/embed/TXoKSij9-g0",
+        watch: "https://www.youtube.com/watch?v=TXoKSij9-g0",
+        coverStyle: "portrait-blur"
+    },
+    
 ];
 
 /* =========================================
@@ -293,20 +316,27 @@ function renderProjects() {
 
     filteredProjects.forEach((project) => {
         const index = project.originalIndex;
-        const thumbnail = getYouTubeThumbnail(project.video);
+        const thumbnail = project.thumbnail || getYouTubeThumbnail(project.video);
+        const usesReelCover = project.platform === "instagram" || project.coverStyle === "portrait-blur";
         const thumbnailHTML = thumbnail
-            ? `<img src="${thumbnail}" alt="${escapeHTML(project.title)}" loading="lazy" data-video="${project.video}">`
+            ? `${usesReelCover ? `<span class="reel-thumbnail-backdrop" style="background-image: url('${escapeHTML(thumbnail)}')" aria-hidden="true"></span>` : ""}<img src="${thumbnail}" alt="${escapeHTML(project.title)}" loading="lazy" data-video="${project.video}">`
             : `<div class="thumbnail-placeholder"><span>▶</span></div>`;
 
+        const nativeHoverHTML = project.videoFile
+            ? `<video class="project-hover-video" src="${escapeHTML(project.videoFile)}" muted loop playsinline preload="metadata" aria-hidden="true"></video>`
+            : "";
+
         const card = document.createElement("article");
-        card.className = "project-card reveal";
+        card.className = `project-card reveal${usesReelCover ? " project-card-reel" : ""}`;
         card.dataset.index = index;
         card.innerHTML = `
             <div class="project-thumbnail">
                 ${thumbnailHTML}
+                ${nativeHoverHTML}
                 <iframe class="project-hover-preview"
                     title="${escapeHTML(project.title)} preview"
                     data-video-id="${getYouTubeID(project.video) || ""}"
+                    data-preview-url="${escapeHTML(project.preview || "")}"
                     src="" allow="autoplay; encrypted-media; picture-in-picture"
                     frameborder="0" tabindex="-1" aria-hidden="true"></iframe>
                 <div class="project-overlay">
@@ -328,12 +358,29 @@ function renderProjects() {
 
         const previewFrame = card.querySelector(".project-hover-preview");
         const previewId = previewFrame?.dataset.videoId;
+        const previewURL = previewFrame?.dataset.previewUrl;
+        const nativePreview = card.querySelector(".project-hover-video");
         const thumbnailImage = card.querySelector(".project-thumbnail img");
 
-        if (previewFrame && previewId) {
+        if (nativePreview) {
             card.addEventListener("mouseenter", () => {
                 if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
-                previewFrame.src = `https://www.youtube.com/embed/${previewId}?autoplay=1&mute=1&controls=0&loop=1&playlist=${previewId}&playsinline=1&rel=0`;
+                nativePreview.style.opacity = "1";
+                if (thumbnailImage) thumbnailImage.style.opacity = "0";
+                nativePreview.play().catch(() => {});
+            });
+            card.addEventListener("mouseleave", () => {
+                nativePreview.pause();
+                nativePreview.currentTime = 0;
+                nativePreview.style.opacity = "0";
+                if (thumbnailImage) thumbnailImage.style.opacity = "";
+            });
+        } else if (previewFrame && (previewId || previewURL)) {
+            card.addEventListener("mouseenter", () => {
+                if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+                previewFrame.src = previewId
+                    ? `https://www.youtube.com/embed/${previewId}?autoplay=1&mute=1&controls=0&loop=1&playlist=${previewId}&playsinline=1&rel=0`
+                    : previewURL;
                 previewFrame.style.opacity = "1";
                 if (thumbnailImage) thumbnailImage.style.opacity = "0";
             });
@@ -471,8 +518,8 @@ function renderClientReviews() {
     const grid = document.getElementById("reviewGrid");
     if (!grid) return;
 
-    grid.innerHTML = clientReviews.map((review, index) => `
-        <a class="review-card" href="${escapeHTML(review.image)}" target="_blank" rel="noopener noreferrer" aria-label="Open ${escapeHTML(review.title)} screenshot">
+    const createReviewCards = (isDuplicate = false) => clientReviews.map((review, index) => `
+        <a class="review-card" href="${escapeHTML(review.image)}" target="_blank" rel="noopener noreferrer" aria-label="Open ${escapeHTML(review.title)} screenshot"${isDuplicate ? ' aria-hidden="true" tabindex="-1"' : ""}>
             <div class="review-image-wrap">
                 <img src="${escapeHTML(review.image)}" alt="${escapeHTML(review.title)}" loading="lazy"
                      onerror="this.style.display='none'; this.nextElementSibling.style.display='grid';">
@@ -486,6 +533,9 @@ function renderClientReviews() {
             </div>
         </a>
     `).join("");
+
+    // Repeat the row so the feedback reel can scroll seamlessly.
+    grid.innerHTML = createReviewCards() + createReviewCards(true);
 }
 
 /* =========================================
@@ -507,20 +557,27 @@ function openProject(index) {
 
     let mediaHTML = "";
 
-    if (project.video) {
+    if (project.videoFile) {
+
+        mediaHTML = `
+            <div class="modal-video-wrapper${project.platform === "instagram" ? " modal-video-wrapper-reel" : ""}">
+                <video class="modal-video" src="${escapeHTML(project.videoFile)}" poster="${escapeHTML(project.thumbnail || "")}" controls controlslist="nofullscreen" playsinline preload="metadata"></video>
+            </div>
+        `;
+    } else if (project.video) {
 
         mediaHTML = `
 
-            <div class="modal-video-wrapper">
+            <div class="modal-video-wrapper${project.platform === "instagram" ? " modal-video-wrapper-reel" : ""}">
 
                 <iframe
                     class="modal-video"
                     src="${project.video}"
                     title="${escapeHTML(project.title)}"
                     loading="lazy"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                     referrerpolicy="strict-origin-when-cross-origin"
-                    allowfullscreen>
+                    sandbox="allow-scripts allow-same-origin allow-popups">
                 </iframe>
 
             </div>
@@ -553,7 +610,7 @@ function openProject(index) {
                         rel="noopener noreferrer"
                         style="margin-top:25px;">
 
-                        Watch on YouTube
+                        ${escapeHTML(project.watchLabel || "Watch on YouTube")}
 
                         <span>↗</span>
 
@@ -1083,6 +1140,21 @@ document.addEventListener(
         renderServices();
         renderClients();
         renderClientReviews();
+
+        document.querySelectorAll("[data-contact-package]").forEach((card) => {
+            const goToContact = (event) => {
+                if (event.target.closest("a")) return;
+                document.getElementById("contact")?.scrollIntoView({ behavior: "smooth" });
+            };
+
+            card.addEventListener("click", goToContact);
+            card.addEventListener("keydown", (event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    goToContact(event);
+                }
+            });
+        });
 
         observeRevealElements();
 
